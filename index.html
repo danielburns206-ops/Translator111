@@ -1,0 +1,268 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Universal Communicator (Free)</title>
+<style>
+:root{--bg:#f7f6f2;--surface:#fff;--text:#1f1f1b;--muted:#6e6c66;--primary:#01696f;--border:#d8d5cf;--live:#a13544}
+@media(prefers-color-scheme:dark){:root{--bg:#171614;--surface:#1f1e1c;--text:#e4e3e0;--muted:#9a9993;--primary:#4f98a3;--border:#393836;--live:#dd6974}}
+*{box-sizing:border-box}
+body{margin:0;min-height:100dvh;font-family:Inter,system-ui,Arial,sans-serif;background:var(--bg);color:var(--text);line-height:1.5;display:flex;justify-content:center}
+main{width:100%;max-width:640px;padding:24px 16px 40px;display:flex;flex-direction:column;gap:16px}
+header{display:flex;align-items:center;justify-content:space-between}
+h1{font-size:1.25rem;margin:0}
+.tag{font-size:.75rem;border:1px solid var(--border);border-radius:999px;padding:2px 10px;color:var(--muted)}
+.card{background:var(--surface);border:1px solid var(--border);border-radius:16px;padding:20px}
+button{width:100%;border:none;border-radius:999px;padding:18px;font:inherit;font-size:1.1rem;font-weight:600;background:var(--primary);color:#fff;cursor:pointer}
+button.live{background:var(--live)}button:disabled{opacity:.6}
+#status{color:var(--muted);font-size:.9rem;margin:12px 0 0;text-align:center;min-height:1.4em}
+progress{width:100%;margin-top:12px;display:none}
+h2{font-size:.75rem;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);margin:0 0 8px}
+#out{min-height:6rem}
+.item{margin:0 0 14px}
+.heard{color:var(--muted);font-size:.9rem;margin:0}
+.trans{font-size:1.4rem;line-height:1.35;margin:2px 0 0;white-space:pre-wrap}
+.empty{color:var(--muted)}
+small{color:var(--muted)}
+</style>
+</head>
+<body>
+<main>
+  <header><h1>Universal Communicator</h1><span class="tag">FREE</span></header>
+  <div class="card">
+    <button id="talk">Start listening</button>
+    <progress id="bar" max="100" value="0"></progress>
+    <p id="status">Translates any spoken language into <b id="mylang">your language</b>. Free, runs on your device.</p>
+  </div>
+  <div class="card"><h2>Translation</h2><div id="out"><p class="empty">Translated words will appear here.</p></div></div>
+  <small>No language menu: the app works out the spoken language itself, shows what it heard, then translates it. The first translation downloads a large model once (Wi-Fi recommended). Use headphones. Accuracy is lower than paid services. Add ?to=es (or any language code) to the link to choose the output language.</small>
+</main>
+
+<script type="module">
+import { pipeline, env } from 'https://cdn.jsdelivr.net/npm/@huggingface/transformers@3.7.5';
+
+const $ = (id) => document.getElementById(id);
+const setStatus = (t) => { $('status').textContent = t; };
+env.allowLocalModels = false;
+
+const NLLB = { en:'eng_Latn',es:'spa_Latn',fr:'fra_Latn',de:'deu_Latn',it:'ita_Latn',pt:'por_Latn',nl:'nld_Latn',ru:'rus_Cyrl',uk:'ukr_Cyrl',pl:'pol_Latn',cs:'ces_Latn',sk:'slk_Latn',tr:'tur_Latn',ar:'arb_Arab',he:'heb_Hebr',fa:'pes_Arab',hi:'hin_Deva',bn:'ben_Beng',ur:'urd_Arab',ta:'tam_Taml',te:'tel_Telu',th:'tha_Thai',vi:'vie_Latn',id:'ind_Latn',ms:'zsm_Latn',tl:'tgl_Latn',sw:'swh_Latn',zh:'zho_Hans',ja:'jpn_Jpan',ko:'kor_Hang',el:'ell_Grek',ro:'ron_Latn',hu:'hun_Latn',sv:'swe_Latn',da:'dan_Latn',no:'nob_Latn',fi:'fin_Latn',bg:'bul_Cyrl',sr:'srp_Cyrl',hr:'hrv_Latn',so:'som_Latn',am:'amh_Ethi',ha:'hau_Latn',yo:'yor_Latn',zu:'zul_Latn',af:'afr_Latn',ca:'cat_Latn',lt:'lit_Latn',lv:'lvs_Latn',et:'est_Latn',ne:'npi_Deva',mr:'mar_Deva',gu:'guj_Gujr',pa:'pan_Guru',kn:'kan_Knda',ml:'mal_Mlym',my:'mya_Mymr',km:'khm_Khmr',lo:'lao_Laoo',ka:'kat_Geor',hy:'hye_Armn',az:'azj_Latn',kk:'kaz_Cyrl',uz:'uzn_Latn',mn:'khk_Cyrl',sq:'als_Latn',mk:'mkd_Cyrl',sl:'slv_Latn',is:'isl_Latn',ga:'gle_Latn',cy:'cym_Latn',mt:'mlt_Latn',sn:'sna_Latn',ig:'ibo_Latn',lb:'ltz_Latn' };
+const NAMES = { english:'en',spanish:'es',french:'fr',german:'de',italian:'it',portuguese:'pt',dutch:'nl',russian:'ru',ukrainian:'uk',polish:'pl',czech:'cs',slovak:'sk',turkish:'tr',arabic:'ar',hebrew:'he',persian:'fa',hindi:'hi',bengali:'bn',urdu:'ur',tamil:'ta',telugu:'te',thai:'th',vietnamese:'vi',indonesian:'id',malay:'ms',tagalog:'tl',swahili:'sw',chinese:'zh',japanese:'ja',korean:'ko',greek:'el',romanian:'ro',hungarian:'hu',swedish:'sv',danish:'da',norwegian:'no',finnish:'fi',bulgarian:'bg',serbian:'sr',croatian:'hr',somali:'so',amharic:'am',hausa:'ha',yoruba:'yo',zulu:'zu',afrikaans:'af',catalan:'ca',lithuanian:'lt',latvian:'lv',estonian:'et',nepali:'ne',marathi:'mr',gujarati:'gu',punjabi:'pa',kannada:'kn',malayalam:'ml',burmese:'my',khmer:'km',lao:'lo',georgian:'ka',armenian:'hy',azerbaijani:'az',kazakh:'kk',uzbek:'uz',mongolian:'mn',albanian:'sq',macedonian:'mk',slovenian:'sl',icelandic:'is',welsh:'cy',maltese:'mt',shona:'sn',luxembourgish:'lb' };
+const STOP = {
+  en:'the and is are you to of in that it for with this have not what was but they'.split(' '),
+  es:'el la los las de que y en un una es por con para no se su como pero muy hola gracias'.split(' '),
+  fr:'le la les des est et en un une que pour dans pas ce qui je vous nous avec bonjour merci'.split(' '),
+  de:'der die das und ist nicht ein eine ich sie wir mit auf für den dem zu hallo danke'.split(' '),
+  it:'il lo la gli che di e un una per non sono con come ciao grazie questo molto'.split(' '),
+  pt:'o a os as de que e um uma para não com por mais como olá obrigado você muito'.split(' '),
+  nl:'de het een en van is dat niet ik je we met voor op hallo dank'.split(' '),
+  id:'yang dan di ini itu dengan untuk tidak saya anda kami apa terima kasih halo'.split(' '),
+  tr:'bir ve bu için ben sen değil ne çok merhaba teşekkür ama ile var'.split(' '),
+  sw:'na ya wa kwa ni za katika hii si sana asante habari karibu mimi wewe'.split(' '),
+  pl:'i w nie to jest się na z że do jak dziękuję cześć ale tak'.split(' '),
+  ro:'și în nu este de la cu pe un o că pentru mulțumesc bună foarte'.split(' ')
+};
+const SCRIPTS = [[/[\u3040-\u30ff]/,'ja'],[/[\uac00-\ud7af]/,'ko'],[/[\u4e00-\u9fff]/,'zh'],[/[\u0e00-\u0e7f]/,'th'],[/[\u0590-\u05ff]/,'he'],[/[\u0600-\u06ff]/,'ar'],[/[\u0900-\u097f]/,'hi'],[/[\u0980-\u09ff]/,'bn'],[/[\u0b80-\u0bff]/,'ta'],[/[\u0c00-\u0c7f]/,'te'],[/[\u0370-\u03ff]/,'el'],[/[\u0400-\u04ff]/,'ru'],[/[\u10a0-\u10ff]/,'ka'],[/[\u1200-\u137f]/,'am']];
+
+function guessLanguage(text) {
+  for (const [re, code] of SCRIPTS) if (re.test(text)) return code;
+  const words = text.toLowerCase().match(/[\p{L}']+/gu) || [];
+  if (words.length < 2) return null;
+  let best = null, bestScore = 0;
+  for (const [code, list] of Object.entries(STOP)) {
+    let s = 0; for (const w of words) if (list.includes(w)) s++;
+    if (s > bestScore) { bestScore = s; best = code; }
+  }
+  return bestScore >= 1 ? best : null;
+}
+
+function normLang(x) {
+  if (!x) return null;
+  const s = String(x).toLowerCase().trim();
+  if (NAMES[s]) return NAMES[s];
+  const two = s.split(/[-_]/)[0];
+  return NLLB[two] ? two : null;
+}
+
+let detector = null;
+async function detectLanguage(text) {
+  if ('LanguageDetector' in self) {
+    try {
+      detector = detector || await LanguageDetector.create();
+      const r = await detector.detect(text);
+      if (r && r[0] && r[0].confidence >= 0.5) { const c = normLang(r[0].detectedLanguage); if (c) return c; }
+    } catch {}
+  }
+  return guessLanguage(text);
+}
+
+const params = new URLSearchParams(location.search);
+const myLang = normLang(params.get('to') || navigator.language || 'en') || 'en';
+let dn = null;
+try { dn = new Intl.DisplayNames([navigator.language || 'en'], { type: 'language' }); } catch {}
+const langName = (c) => { try { return (dn && dn.of(c)) || c; } catch { return c; } };
+$('mylang').textContent = langName(myLang);
+
+let asr = null, nllb = null, ctx, stream, node, source, running = false;
+let buf = [], speechSamples = 0, silentSamples = 0, inSpeech = false;
+const queue = [];
+let working = false;
+const chromeTranslators = {};
+
+async function loadWhisper() {
+  if (asr) return;
+  $('bar').style.display = 'block'; $('bar').value = 0;
+  setStatus('Downloading the speech model (one time, about 77 MB)...');
+  asr = await pipeline('automatic-speech-recognition', 'Xenova/whisper-base', {
+    device: 'wasm', dtype: 'q8',
+    progress_callback: (p) => { if (p.status === 'progress' && p.progress != null) $('bar').value = p.progress; }
+  });
+  $('bar').style.display = 'none';
+}
+
+async function loadNllb() {
+  if (nllb) return nllb;
+  $('bar').style.display = 'block'; $('bar').value = 0;
+  setStatus('Downloading the translation model (one time, large, keep this page open)...');
+  nllb = await pipeline('translation', 'Xenova/nllb-200-distilled-600M', {
+    device: 'wasm', dtype: 'q8',
+    progress_callback: (p) => { if (p.status === 'progress' && p.progress != null) $('bar').value = p.progress; }
+  });
+  $('bar').style.display = 'none';
+  setStatus('Listening.');
+  return nllb;
+}
+
+async function chromeTranslate(text, from, to) {
+  if (!('Translator' in self)) return null;
+  const key = from + '>' + to;
+  try {
+    if (!chromeTranslators[key]) {
+      const a = await Translator.availability({ sourceLanguage: from, targetLanguage: to });
+      if (a === 'unavailable') { chromeTranslators[key] = 'no'; return null; }
+      chromeTranslators[key] = await Translator.create({ sourceLanguage: from, targetLanguage: to });
+    }
+    if (chromeTranslators[key] === 'no') return null;
+    return await chromeTranslators[key].translate(text);
+  } catch { chromeTranslators[key] = 'no'; return null; }
+}
+
+async function translateText(text, from, to) {
+  if (from === to) return { text, how: 'same' };
+  const viaChrome = await chromeTranslate(text, from, to);
+  if (viaChrome) return { text: viaChrome, how: 'chrome' };
+  if (!NLLB[from] || !NLLB[to]) return { text: null, how: 'unsupported' };
+  const t = await loadNllb();
+  const r = await t(text, { src_lang: NLLB[from], tgt_lang: NLLB[to], max_new_tokens: 200 });
+  return { text: (r[0] && r[0].translation_text || '').trim(), how: 'nllb' };
+}
+
+function resample(data, from, to) {
+  if (from === to) return data;
+  const ratio = from / to, n = Math.floor(data.length / ratio), o = new Float32Array(n);
+  for (let i = 0; i < n; i++) {
+    const p = i * ratio, i0 = Math.floor(p), i1 = Math.min(i0 + 1, data.length - 1);
+    o[i] = data[i0] + (data[i1] - data[i0]) * (p - i0);
+  }
+  return o;
+}
+
+function speak(text, lang) {
+  if (!('speechSynthesis' in window) || !text) return;
+  const u = new SpeechSynthesisUtterance(text);
+  u.lang = lang;
+  speechSynthesis.speak(u);
+}
+
+function addItem(heardLabel, heard, translation) {
+  const out = $('out');
+  if (out.querySelector('.empty')) out.textContent = '';
+  const box = document.createElement('div'); box.className = 'item';
+  const h = document.createElement('p'); h.className = 'heard'; h.textContent = heardLabel + ': ' + heard;
+  box.appendChild(h);
+  if (translation) { const t = document.createElement('p'); t.className = 'trans'; t.textContent = translation; box.appendChild(t); }
+  out.appendChild(box);
+  while (out.children.length > 20) out.removeChild(out.firstChild);
+  box.scrollIntoView({ block: 'nearest' });
+}
+
+async function transcribe(audio) {
+  try { return await asr(audio, { task: 'transcribe', return_timestamps: true, return_language: true }); }
+  catch { return await asr(audio, { task: 'transcribe' }); }
+}
+
+async function handle(audio) {
+  const res = await transcribe(audio);
+  const text = (res.text || '').trim();
+  if (!text || /^[\[(].*[\])]$/.test(text)) return;
+  let lang = null;
+  if (res.chunks) for (const c of res.chunks) { lang = lang || normLang(c.language); }
+  lang = lang || await detectLanguage(text);
+  if (!lang) { addItem('Heard (language unknown)', text, null); return; }
+  const label = 'Heard (' + langName(lang) + ')';
+  if (lang === myLang) { addItem(label, text, null); return; }
+  const r = await translateText(text, lang, myLang);
+  if (r.text) { addItem(label, text, r.text); speak(r.text, myLang); }
+  else addItem(label + ', translation not available for this language pair', text, null);
+}
+
+async function work() {
+  if (working) return;
+  working = true;
+  while (queue.length && running) {
+    const audio = queue.shift();
+    try { await handle(audio); setStatus('Listening.'); }
+    catch (e) { setStatus('Problem: ' + (e && e.message || e)); }
+  }
+  working = false;
+}
+
+function onAudio(e) {
+  if (!running || speechSynthesis.speaking) { buf = []; speechSamples = 0; silentSamples = 0; inSpeech = false; return; }
+  const d = new Float32Array(e.inputBuffer.getChannelData(0));
+  let sum = 0; for (let i = 0; i < d.length; i++) sum += d[i] * d[i];
+  const loud = Math.sqrt(sum / d.length) > 0.015;
+  if (loud) { inSpeech = true; silentSamples = 0; } else if (inSpeech) silentSamples += d.length;
+  if (inSpeech) { buf.push(d); speechSamples += d.length; }
+  const sr = ctx.sampleRate;
+  if (inSpeech && (silentSamples > 0.8 * sr || speechSamples > 10 * sr)) {
+    if (speechSamples > 0.6 * sr) {
+      const all = new Float32Array(speechSamples);
+      let o = 0; for (const b of buf) { all.set(b, o); o += b.length; }
+      queue.push(resample(all, sr, 16000));
+      work();
+    }
+    buf = []; speechSamples = 0; silentSamples = 0; inSpeech = false;
+  }
+}
+
+async function start() {
+  $('talk').disabled = true;
+  await loadWhisper();
+  stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } });
+  ctx = new (window.AudioContext || window.webkitAudioContext)();
+  source = ctx.createMediaStreamSource(stream);
+  node = ctx.createScriptProcessor(4096, 1, 1);
+  node.onaudioprocess = onAudio;
+  source.connect(node); node.connect(ctx.destination);
+  running = true;
+  $('talk').textContent = 'Stop'; $('talk').classList.add('live'); $('talk').disabled = false;
+  setStatus('Listening. Speak in any language.');
+}
+
+function stop() {
+  running = false; queue.length = 0; buf = []; speechSamples = 0; silentSamples = 0; inSpeech = false;
+  try { node && node.disconnect(); source && source.disconnect(); ctx && ctx.close(); } catch {}
+  stream && stream.getTracks().forEach((t) => t.stop());
+  speechSynthesis.cancel();
+  $('talk').textContent = 'Start listening'; $('talk').classList.remove('live'); $('talk').disabled = false;
+  setStatus('Stopped.');
+}
+
+$('talk').onclick = () => {
+  if (running) return stop();
+  start().catch((e) => { setStatus('Problem: ' + (e && e.message || e)); $('talk').disabled = false; $('bar').style.display = 'none'; });
+};
+</script>
+</body>
+</html>
